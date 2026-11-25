@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.charging.mapper.ChargingStationMapper">
+
+    <!-- 充电站结果映射 -->
+    <resultMap id="BaseResultMap" type="com.charging.entity.ChargingStation">
+        <id column="id" property="id"/>
+        <result column="station_name" property="stationName"/>
+        <result column="address" property="address"/>
+        <result column="longitude" property="longitude"/>
+        <result column="latitude" property="latitude"/>
+        <result column="contact_phone" property="contactPhone"/>
+        <result column="business_hours" property="businessHours"/>
+        <result column="station_image" property="stationImage"/>
+        <result column="status" property="status"/>
+        <result column="total_piles" property="totalPiles"/>
+        <result column="available_piles" property="availablePiles"/>
+        <result column="description" property="description"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <!-- 基础列 -->
+    <sql id="Base_Column_List">
+        id, station_name, address, longitude, latitude, contact_phone, business_hours,
+        station_image, status, total_piles, available_piles, description, create_time, update_time
+    </sql>
+
+    <!-- 分页查询充电站列表 -->
+    <select id="list" parameterType="map" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM charging_station
+        <where>
+            <if test="stationName != null and stationName != ''">
+                AND station_name LIKE CONCAT('%', #{stationName}, '%')
+            </if>
+            <if test="address != null and address != ''">
+                AND address LIKE CONCAT('%', #{address}, '%')
+            </if>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+        </where>
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 根据ID查询充电站 -->
+    <select id="getById" parameterType="long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM charging_station
+        WHERE id = #{id}
+    </select>
+
+    <!-- 查询所有充电站（不分页，用于下拉选择） -->
+    <select id="getAllStations" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM charging_station
+        WHERE status = 1
+        ORDER BY create_time ASC
+    </select>
+
+    <!-- 新增充电站 -->
+    <insert id="insert" parameterType="com.charging.entity.ChargingStation" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO charging_station (station_name, address, longitude, latitude, contact_phone,
+            business_hours, station_image, status, total_piles, available_piles, description, create_time, update_time)
+        VALUES (#{stationName}, #{address}, #{longitude}, #{latitude}, #{contactPhone},
+            #{businessHours}, #{stationImage}, #{status}, #{totalPiles}, #{availablePiles}, #{description}, NOW(), NOW())
+    </insert>
+
+    <!-- 修改充电站 -->
+    <update id="update" parameterType="com.charging.entity.ChargingStation">
+        UPDATE charging_station
+        <set>
+            <if test="stationName != null and stationName != ''">station_name = #{stationName},</if>
+            <if test="address != null">address = #{address},</if>
+            <if test="longitude != null">longitude = #{longitude},</if>
+            <if test="latitude != null">latitude = #{latitude},</if>
+            <if test="contactPhone != null">contact_phone = #{contactPhone},</if>
+            <if test="businessHours != null">business_hours = #{businessHours},</if>
+            <if test="stationImage != null">station_image = #{stationImage},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="totalPiles != null">total_piles = #{totalPiles},</if>
+            <if test="availablePiles != null">available_piles = #{availablePiles},</if>
+            <if test="description != null">description = #{description},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除充电站 -->
+    <delete id="deleteById" parameterType="long">
+        DELETE FROM charging_station WHERE id = #{id}
+    </delete>
+
+    <!-- 批量删除充电站 -->
+    <delete id="deleteByIds">
+        DELETE FROM charging_station WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <!-- 充电站营收排名 -->
+    <select id="getStationRevenueRank" resultType="map">
+        SELECT cs.station_name AS stationName, IFNULL(SUM(co.pay_amount), 0) AS totalRevenue
+        FROM charging_station cs
+        LEFT JOIN charging_record cr ON cr.station_id = cs.id
+        LEFT JOIN charging_order co ON co.record_id = cr.id AND co.order_status IN (1, 2)
+        GROUP BY cs.id, cs.station_name
+        ORDER BY totalRevenue DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countTotal" resultType="int">
+        SELECT COUNT(*) FROM charging_station
+    </select>
+
+    <select id="countByStatusValue" resultType="int">
+        SELECT COUNT(*) FROM charging_station WHERE status = #{status}
+    </select>
+
+</mapper>

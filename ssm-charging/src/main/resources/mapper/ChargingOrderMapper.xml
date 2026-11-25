@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.charging.mapper.ChargingOrderMapper">
+
+    <!-- 充电订单结果映射 -->
+    <resultMap id="BaseResultMap" type="com.charging.entity.ChargingOrder">
+        <id column="id" property="id"/>
+        <result column="order_code" property="orderCode"/>
+        <result column="member_id" property="memberId"/>
+        <result column="record_id" property="recordId"/>
+        <result column="total_amount" property="totalAmount"/>
+        <result column="pay_amount" property="payAmount"/>
+        <result column="discount_amount" property="discountAmount"/>
+        <result column="pay_type" property="payType"/>
+        <result column="pay_time" property="payTime"/>
+        <result column="order_status" property="orderStatus"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="member_name" property="memberName"/>
+        <result column="record_code" property="recordCode"/>
+    </resultMap>
+
+    <!-- 基础列 -->
+    <sql id="Base_Column_List">
+        co.id, co.order_code, co.member_id, co.record_id,
+        co.total_amount, co.pay_amount, co.discount_amount, co.pay_type, co.pay_time,
+        co.order_status, co.create_time, co.update_time
+    </sql>
+
+    <!-- 分页查询充电订单列表 -->
+    <select id="list" parameterType="map" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>,
+               m.member_name, cr.record_code
+        FROM charging_order co
+        LEFT JOIN member m ON co.member_id = m.id
+        LEFT JOIN charging_record cr ON co.record_id = cr.id
+        <where>
+            <if test="orderCode != null and orderCode != ''">
+                AND co.order_code LIKE CONCAT('%', #{orderCode}, '%')
+            </if>
+            <if test="memberId != null">
+                AND co.member_id = #{memberId}
+            </if>
+            <if test="orderStatus != null">
+                AND co.order_status = #{orderStatus}
+            </if>
+            <if test="payType != null">
+                AND co.pay_type = #{payType}
+            </if>
+            <if test="startDate != null and startDate != ''">
+                AND co.create_time &gt;= #{startDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                AND co.create_time &lt;= #{endDate}
+            </if>
+        </where>
+        ORDER BY co.create_time DESC
+    </select>
+
+    <!-- 根据ID查询充电订单 -->
+    <select id="getById" parameterType="long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>,
+               m.member_name, cr.record_code
+        FROM charging_order co
+        LEFT JOIN member m ON co.member_id = m.id
+        LEFT JOIN charging_record cr ON co.record_id = cr.id
+        WHERE co.id = #{id}
+    </select>
+
+    <!-- 新增充电订单 -->
+    <insert id="insert" parameterType="com.charging.entity.ChargingOrder" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO charging_order (order_code, member_id, record_id,
+            total_amount, pay_amount, discount_amount, pay_type, pay_time, order_status, create_time, update_time)
+        VALUES (#{orderCode}, #{memberId}, #{recordId},
+            #{totalAmount}, #{payAmount}, #{discountAmount}, #{payType}, #{payTime}, #{orderStatus}, NOW(), NOW())
+    </insert>
+
+    <!-- 修改充电订单 -->
+    <update id="update" parameterType="com.charging.entity.ChargingOrder">
+        UPDATE charging_order
+        <set>
+            <if test="totalAmount != null">total_amount = #{totalAmount},</if>
+            <if test="payAmount != null">pay_amount = #{payAmount},</if>
+            <if test="discountAmount != null">discount_amount = #{discountAmount},</if>
+            <if test="payType != null">pay_type = #{payType},</if>
+            <if test="payTime != null">pay_time = #{payTime},</if>
+            <if test="orderStatus != null">order_status = #{orderStatus},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除充电订单 -->
+    <delete id="deleteById" parameterType="long">
+        DELETE FROM charging_order WHERE id = #{id}
+    </delete>
+
+    <!-- 批量删除充电订单 -->
+    <delete id="deleteByIds">
+        DELETE FROM charging_order WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <!-- 查询最近N天每日充电金额 -->
+    <select id="getRecentDaysChargeAmount" resultType="map">
+        SELECT DATE(create_time) AS date, IFNULL(SUM(pay_amount), 0) AS amount
+        FROM charging_order
+        WHERE create_time &gt;= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
+          AND order_status = 1
+        GROUP BY DATE(create_time)
+        ORDER BY date ASC
+    </select>
+
+    <!-- 查询最近N个月每月营收（已支付和已完成的订单都算收入） -->
+    <select id="getMonthlyRevenue" resultType="map">
+        SELECT DATE_FORMAT(create_time, '%Y-%m') AS month, IFNULL(SUM(pay_amount), 0) AS revenue
+        FROM charging_order
+        WHERE create_time &gt;= DATE_SUB(CURDATE(), INTERVAL #{months} MONTH)
+          AND order_status IN (1, 2)
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m')
+        ORDER BY month ASC
+    </select>
+
+    <!-- 按订单状态统计数量 -->
+    <select id="countByStatus" resultType="map">
+        SELECT order_status AS orderStatus, COUNT(*) AS count FROM charging_order GROUP BY order_status
+    </select>
+
+    <!-- 统计今日订单数 -->
+    <select id="countToday" resultType="int">
+        SELECT COUNT(*) FROM charging_order WHERE DATE(create_time) = CURDATE()
+    </select>
+
+    <!-- 按订单状态统计本月订单数量 -->
+    <select id="countCurrentMonthByStatus" resultType="map">
+        SELECT order_status AS orderStatus, COUNT(*) AS count
+        FROM charging_order
+        WHERE DATE_FORMAT(create_time, '%Y-%m') = DATE_FORMAT(CURDATE(), '%Y-%m')
+        GROUP BY order_status
+    </select>
+
+    <select id="countTotalOrders" resultType="int">
+        SELECT COUNT(*) FROM charging_order
+    </select>
+
+    <select id="recentOrders" resultType="map">
+        SELECT co.id, co.order_code AS orderCode, co.order_status AS orderStatus,
+               co.pay_amount AS payAmount, co.create_time AS createTime, m.member_name AS memberName
+        FROM charging_order co
+        LEFT JOIN member m ON co.member_id = m.id
+        ORDER BY co.create_time DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

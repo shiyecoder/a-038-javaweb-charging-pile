@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.charging.mapper.FaultReportMapper">
+
+    <!-- 故障上报结果映射 -->
+    <resultMap id="BaseResultMap" type="com.charging.entity.FaultReport">
+        <id column="id" property="id"/>
+        <result column="report_code" property="reportCode"/>
+        <result column="pile_id" property="pileId"/>
+        <result column="station_id" property="stationId"/>
+        <result column="fault_type" property="faultType"/>
+        <result column="fault_level" property="faultLevel"/>
+        <result column="fault_description" property="faultDescription"/>
+        <result column="report_user_id" property="reportUserId"/>
+        <result column="fault_image" property="faultImage"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="resolve_time" property="resolveTime"/>
+        <result column="pile_code" property="pileCode"/>
+        <result column="station_name" property="stationName"/>
+    </resultMap>
+
+    <!-- 基础列 -->
+    <sql id="Base_Column_List">
+        fr.id, fr.report_code, fr.pile_id, fr.station_id, fr.fault_type, fr.fault_level,
+        fr.fault_description, fr.report_user_id, fr.fault_image, fr.status,
+        fr.create_time, fr.resolve_time
+    </sql>
+
+    <!-- 分页查询故障上报列表 -->
+    <select id="list" parameterType="map" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>, p.pile_code, cs.station_name
+        FROM fault_report fr
+        LEFT JOIN charging_pile p ON fr.pile_id = p.id
+        LEFT JOIN charging_station cs ON fr.station_id = cs.id
+        <where>
+            <if test="reportCode != null and reportCode != ''">
+                AND fr.report_code LIKE CONCAT('%', #{reportCode}, '%')
+            </if>
+            <if test="pileId != null">
+                AND fr.pile_id = #{pileId}
+            </if>
+            <if test="stationId != null">
+                AND fr.station_id = #{stationId}
+            </if>
+            <if test="faultType != null">
+                AND fr.fault_type = #{faultType}
+            </if>
+            <if test="faultLevel != null">
+                AND fr.fault_level = #{faultLevel}
+            </if>
+            <if test="status != null">
+                AND fr.status = #{status}
+            </if>
+        </where>
+        ORDER BY fr.create_time DESC
+    </select>
+
+    <!-- 根据ID查询故障上报 -->
+    <select id="getById" parameterType="long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>, p.pile_code, cs.station_name
+        FROM fault_report fr
+        LEFT JOIN charging_pile p ON fr.pile_id = p.id
+        LEFT JOIN charging_station cs ON fr.station_id = cs.id
+        WHERE fr.id = #{id}
+    </select>
+
+    <!-- 新增故障上报 -->
+    <insert id="insert" parameterType="com.charging.entity.FaultReport" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO fault_report (report_code, pile_id, station_id, fault_type, fault_level,
+            fault_description, report_user_id, fault_image, status, create_time, resolve_time)
+        VALUES (#{reportCode}, #{pileId}, #{stationId}, #{faultType}, #{faultLevel},
+            #{faultDescription}, #{reportUserId}, #{faultImage}, #{status}, NOW(), #{resolveTime})
+    </insert>
+
+    <!-- 修改故障上报 -->
+    <update id="update" parameterType="com.charging.entity.FaultReport">
+        UPDATE fault_report
+        <set>
+            <if test="faultType != null">fault_type = #{faultType},</if>
+            <if test="faultLevel != null">fault_level = #{faultLevel},</if>
+            <if test="faultDescription != null">fault_description = #{faultDescription},</if>
+            <if test="faultImage != null">fault_image = #{faultImage},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="resolveTime != null">resolve_time = #{resolveTime},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除故障上报 -->
+    <delete id="deleteById" parameterType="long">
+        DELETE FROM fault_report WHERE id = #{id}
+    </delete>
+
+    <!-- 批量删除故障上报 -->
+    <delete id="deleteByIds">
+        DELETE FROM fault_report WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <select id="countTotal" resultType="int">
+        SELECT COUNT(*) FROM fault_report
+    </select>
+
+    <select id="countByStatusValue" resultType="int">
+        SELECT COUNT(*) FROM fault_report WHERE status = #{status}
+    </select>
+
+    <select id="countGroupByFaultType" resultType="map">
+        SELECT fault_type AS faultType, COUNT(*) AS count FROM fault_report GROUP BY fault_type ORDER BY count DESC
+    </select>
+
+    <select id="recentFaults" resultType="map">
+        SELECT fr.id, fr.report_code AS reportCode, fr.fault_type AS faultType, fr.fault_level AS faultLevel,
+               fr.status, fr.create_time AS createTime, p.pile_code AS pileCode, cs.station_name AS stationName
+        FROM fault_report fr
+        LEFT JOIN charging_pile p ON fr.pile_id = p.id
+        LEFT JOIN charging_station cs ON fr.station_id = cs.id
+        ORDER BY fr.create_time DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

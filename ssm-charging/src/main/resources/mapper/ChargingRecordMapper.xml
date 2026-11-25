@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.charging.mapper.ChargingRecordMapper">
+
+    <!-- 充电记录结果映射 -->
+    <resultMap id="BaseResultMap" type="com.charging.entity.ChargingRecord">
+        <id column="id" property="id"/>
+        <result column="record_code" property="recordCode"/>
+        <result column="member_id" property="memberId"/>
+        <result column="pile_id" property="pileId"/>
+        <result column="station_id" property="stationId"/>
+        <result column="start_time" property="startTime"/>
+        <result column="end_time" property="endTime"/>
+        <result column="charge_duration" property="chargeDuration"/>
+        <result column="charge_amount" property="chargeAmount"/>
+        <result column="charge_fee" property="chargeFee"/>
+        <result column="service_fee" property="serviceFee"/>
+        <result column="total_fee" property="totalFee"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="pile_code" property="pileCode"/>
+        <result column="station_name" property="stationName"/>
+        <result column="member_name" property="memberName"/>
+    </resultMap>
+
+    <!-- 基础列 -->
+    <sql id="Base_Column_List">
+        cr.id, cr.record_code, cr.member_id, cr.pile_id, cr.station_id, cr.start_time, cr.end_time,
+        cr.charge_duration, cr.charge_amount, cr.charge_fee, cr.service_fee, cr.total_fee,
+        cr.status, cr.create_time
+    </sql>
+
+    <!-- 分页查询充电记录列表（关联充电桩、充电站、会员信息） -->
+    <select id="list" parameterType="map" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>,
+               p.pile_code, cs.station_name, m.member_name
+        FROM charging_record cr
+        LEFT JOIN charging_pile p ON cr.pile_id = p.id
+        LEFT JOIN charging_station cs ON cr.station_id = cs.id
+        LEFT JOIN member m ON cr.member_id = m.id
+        <where>
+            <if test="recordCode != null and recordCode != ''">
+                AND cr.record_code LIKE CONCAT('%', #{recordCode}, '%')
+            </if>
+            <if test="pileId != null">
+                AND cr.pile_id = #{pileId}
+            </if>
+            <if test="stationId != null">
+                AND cr.station_id = #{stationId}
+            </if>
+            <if test="memberId != null">
+                AND cr.member_id = #{memberId}
+            </if>
+            <if test="memberName != null and memberName != ''">
+                AND m.member_name LIKE CONCAT('%', #{memberName}, '%')
+            </if>
+            <if test="status != null">
+                AND cr.status = #{status}
+            </if>
+            <if test="startDate != null and startDate != ''">
+                AND cr.start_time &gt;= #{startDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                AND cr.start_time &lt;= #{endDate}
+            </if>
+        </where>
+        ORDER BY cr.create_time DESC
+    </select>
+
+    <!-- 根据ID查询充电记录 -->
+    <select id="getById" parameterType="long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>,
+               p.pile_code, cs.station_name, m.member_name
+        FROM charging_record cr
+        LEFT JOIN charging_pile p ON cr.pile_id = p.id
+        LEFT JOIN charging_station cs ON cr.station_id = cs.id
+        LEFT JOIN member m ON cr.member_id = m.id
+        WHERE cr.id = #{id}
+    </select>
+
+    <!-- 新增充电记录 -->
+    <insert id="insert" parameterType="com.charging.entity.ChargingRecord" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO charging_record (record_code, member_id, pile_id, station_id, start_time, end_time,
+            charge_duration, charge_amount, charge_fee, service_fee, total_fee, status, create_time)
+        VALUES (#{recordCode}, #{memberId}, #{pileId}, #{stationId}, #{startTime}, #{endTime},
+            #{chargeDuration}, #{chargeAmount}, #{chargeFee}, #{serviceFee}, #{totalFee}, #{status}, NOW())
+    </insert>
+
+    <!-- 修改充电记录 -->
+    <update id="update" parameterType="com.charging.entity.ChargingRecord">
+        UPDATE charging_record
+        <set>
+            <if test="endTime != null">end_time = #{endTime},</if>
+            <if test="chargeDuration != null">charge_duration = #{chargeDuration},</if>
+            <if test="chargeAmount != null">charge_amount = #{chargeAmount},</if>
+            <if test="chargeFee != null">charge_fee = #{chargeFee},</if>
+            <if test="serviceFee != null">service_fee = #{serviceFee},</if>
+            <if test="totalFee != null">total_fee = #{totalFee},</if>
+            <if test="status != null">status = #{status},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除充电记录 -->
+    <delete id="deleteById" parameterType="long">
+        DELETE FROM charging_record WHERE id = #{id}
+    </delete>
+
+    <!-- 批量删除充电记录 -->
+    <delete id="deleteByIds">
+        DELETE FROM charging_record WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <!-- 查询最近N天每日充电量统计 -->
+    <select id="getRecentDaysChargeQuantity" resultType="map">
+        SELECT DATE(start_time) AS date, IFNULL(SUM(charge_amount), 0) AS quantity
+        FROM charging_record
+        WHERE start_time &gt;= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
+          AND status = 1
+        GROUP BY DATE(start_time)
+        ORDER BY date ASC
+    </select>
+
+</mapper>

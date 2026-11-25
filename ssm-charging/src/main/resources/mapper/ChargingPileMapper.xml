@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.charging.mapper.ChargingPileMapper">
+
+    <!-- 充电桩结果映射 -->
+    <resultMap id="BaseResultMap" type="com.charging.entity.ChargingPile">
+        <id column="id" property="id"/>
+        <result column="pile_code" property="pileCode"/>
+        <result column="pile_name" property="pileName"/>
+        <result column="station_id" property="stationId"/>
+        <result column="pile_type" property="pileType"/>
+        <result column="power" property="power"/>
+        <result column="voltage" property="voltage"/>
+        <result column="current_value" property="currentValue"/>
+        <result column="price_per_kwh" property="pricePerKwh"/>
+        <result column="status" property="status"/>
+        <result column="install_date" property="installDate"/>
+        <result column="last_maintenance_date" property="lastMaintenanceDate"/>
+        <result column="pile_image" property="pileImage"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="station_name" property="stationName"/>
+    </resultMap>
+
+    <!-- 基础列 -->
+    <sql id="Base_Column_List">
+        p.id, p.pile_code, p.pile_name, p.station_id, p.pile_type, p.power, p.voltage,
+        p.current_value, p.price_per_kwh, p.status, p.install_date, p.last_maintenance_date,
+        p.pile_image, p.create_time, p.update_time
+    </sql>
+
+    <!-- 分页查询充电桩列表（关联充电站名称） -->
+    <select id="list" parameterType="map" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>, cs.station_name
+        FROM charging_pile p
+        LEFT JOIN charging_station cs ON p.station_id = cs.id
+        <where>
+            <if test="pileCode != null and pileCode != ''">
+                AND p.pile_code LIKE CONCAT('%', #{pileCode}, '%')
+            </if>
+            <if test="pileName != null and pileName != ''">
+                AND p.pile_name LIKE CONCAT('%', #{pileName}, '%')
+            </if>
+            <if test="stationId != null">
+                AND p.station_id = #{stationId}
+            </if>
+            <if test="pileType != null">
+                AND p.pile_type = #{pileType}
+            </if>
+            <if test="status != null">
+                AND p.status = #{status}
+            </if>
+        </where>
+        ORDER BY p.create_time DESC
+    </select>
+
+    <!-- 根据ID查询充电桩 -->
+    <select id="getById" parameterType="long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>, cs.station_name
+        FROM charging_pile p
+        LEFT JOIN charging_station cs ON p.station_id = cs.id
+        WHERE p.id = #{id}
+    </select>
+
+    <!-- 新增充电桩 -->
+    <insert id="insert" parameterType="com.charging.entity.ChargingPile" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO charging_pile (pile_code, pile_name, station_id, pile_type, power, voltage,
+            current_value, price_per_kwh, status, install_date, last_maintenance_date, pile_image, create_time, update_time)
+        VALUES (#{pileCode}, #{pileName}, #{stationId}, #{pileType}, #{power}, #{voltage},
+            #{currentValue}, #{pricePerKwh}, #{status}, #{installDate}, #{lastMaintenanceDate}, #{pileImage}, NOW(), NOW())
+    </insert>
+
+    <!-- 修改充电桩 -->
+    <update id="update" parameterType="com.charging.entity.ChargingPile">
+        UPDATE charging_pile
+        <set>
+            <if test="pileCode != null and pileCode != ''">pile_code = #{pileCode},</if>
+            <if test="pileName != null and pileName != ''">pile_name = #{pileName},</if>
+            <if test="stationId != null">station_id = #{stationId},</if>
+            <if test="pileType != null">pile_type = #{pileType},</if>
+            <if test="power != null">power = #{power},</if>
+            <if test="voltage != null">voltage = #{voltage},</if>
+            <if test="currentValue != null">current_value = #{currentValue},</if>
+            <if test="pricePerKwh != null">price_per_kwh = #{pricePerKwh},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="installDate != null">install_date = #{installDate},</if>
+            <if test="lastMaintenanceDate != null">last_maintenance_date = #{lastMaintenanceDate},</if>
+            <if test="pileImage != null">pile_image = #{pileImage},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除充电桩 -->
+    <delete id="deleteById" parameterType="long">
+        DELETE FROM charging_pile WHERE id = #{id}
+    </delete>
+
+    <!-- 批量删除充电桩 -->
+    <delete id="deleteByIds">
+        DELETE FROM charging_pile WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <!-- 按状态统计充电桩数量 -->
+    <select id="countByStatus" resultType="map">
+        SELECT status, COUNT(*) AS count FROM charging_pile GROUP BY status
+    </select>
+
+    <!-- 按类型统计充电桩数量 -->
+    <select id="countByType" resultType="map">
+        SELECT pile_type AS pileType, COUNT(*) AS count FROM charging_pile GROUP BY pile_type
+    </select>
+
+</mapper>

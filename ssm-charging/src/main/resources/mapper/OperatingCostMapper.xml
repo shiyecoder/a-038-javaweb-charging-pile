@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.charging.mapper.OperatingCostMapper">
+
+    <!-- 运营成本结果映射 -->
+    <resultMap id="BaseResultMap" type="com.charging.entity.OperatingCost">
+        <id column="id" property="id"/>
+        <result column="station_id" property="stationId"/>
+        <result column="pile_id" property="pileId"/>
+        <result column="cost_type" property="costType"/>
+        <result column="amount" property="amount"/>
+        <result column="cost_date" property="costDate"/>
+        <result column="description" property="description"/>
+        <result column="create_time" property="createTime"/>
+        <result column="station_name" property="stationName"/>
+        <result column="pile_code" property="pileCode"/>
+    </resultMap>
+
+    <!-- 基础列 -->
+    <sql id="Base_Column_List">
+        oc.id, oc.station_id, oc.pile_id, oc.cost_type, oc.amount, oc.cost_date,
+        oc.description, oc.create_time
+    </sql>
+
+    <!-- 分页查询运营成本列表 -->
+    <select id="list" parameterType="map" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>, cs.station_name, p.pile_code
+        FROM operating_cost oc
+        LEFT JOIN charging_station cs ON oc.station_id = cs.id
+        LEFT JOIN charging_pile p ON oc.pile_id = p.id
+        <where>
+            <if test="stationId != null">
+                AND oc.station_id = #{stationId}
+            </if>
+            <if test="pileId != null">
+                AND oc.pile_id = #{pileId}
+            </if>
+            <if test="costType != null">
+                AND oc.cost_type = #{costType}
+            </if>
+            <if test="startDate != null and startDate != ''">
+                AND oc.cost_date &gt;= #{startDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                AND oc.cost_date &lt;= #{endDate}
+            </if>
+        </where>
+        ORDER BY oc.create_time DESC
+    </select>
+
+    <!-- 根据ID查询运营成本 -->
+    <select id="getById" parameterType="long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>, cs.station_name, p.pile_code
+        FROM operating_cost oc
+        LEFT JOIN charging_station cs ON oc.station_id = cs.id
+        LEFT JOIN charging_pile p ON oc.pile_id = p.id
+        WHERE oc.id = #{id}
+    </select>
+
+    <!-- 新增运营成本 -->
+    <insert id="insert" parameterType="com.charging.entity.OperatingCost" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO operating_cost (station_id, pile_id, cost_type, amount, cost_date,
+            description, create_time)
+        VALUES (#{stationId}, #{pileId}, #{costType}, #{amount}, #{costDate},
+            #{description}, NOW())
+    </insert>
+
+    <!-- 修改运营成本 -->
+    <update id="update" parameterType="com.charging.entity.OperatingCost">
+        UPDATE operating_cost
+        <set>
+            <if test="stationId != null">station_id = #{stationId},</if>
+            <if test="pileId != null">pile_id = #{pileId},</if>
+            <if test="costType != null">cost_type = #{costType},</if>
+            <if test="amount != null">amount = #{amount},</if>
+            <if test="costDate != null">cost_date = #{costDate},</if>
+            <if test="description != null">description = #{description},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除运营成本 -->
+    <delete id="deleteById" parameterType="long">
+        DELETE FROM operating_cost WHERE id = #{id}
+    </delete>
+
+    <!-- 批量删除运营成本 -->
+    <delete id="deleteByIds">
+        DELETE FROM operating_cost WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+</mapper>

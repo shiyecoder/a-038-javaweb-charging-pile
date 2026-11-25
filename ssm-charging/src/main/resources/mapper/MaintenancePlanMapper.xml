@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.charging.mapper.MaintenancePlanMapper">
+
+    <!-- 维护计划结果映射 -->
+    <resultMap id="BaseResultMap" type="com.charging.entity.MaintenancePlan">
+        <id column="id" property="id"/>
+        <result column="plan_name" property="planName"/>
+        <result column="pile_id" property="pileId"/>
+        <result column="station_id" property="stationId"/>
+        <result column="maintenance_type" property="maintenanceType"/>
+        <result column="plan_date" property="planDate"/>
+        <result column="actual_date" property="actualDate"/>
+        <result column="responsible_user_id" property="responsibleUserId"/>
+        <result column="responsible_user_name" property="responsibleUserName"/>
+        <result column="content" property="content"/>
+        <result column="result" property="result"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="pile_code" property="pileCode"/>
+        <result column="station_name" property="stationName"/>
+    </resultMap>
+
+    <!-- 基础列 -->
+    <sql id="Base_Column_List">
+        mp.id, mp.plan_name, mp.pile_id, mp.station_id, mp.maintenance_type,
+        mp.plan_date, mp.actual_date, mp.responsible_user_id, mp.responsible_user_name,
+        mp.content, mp.result, mp.status, mp.create_time, mp.update_time
+    </sql>
+
+    <!-- 分页查询维护计划列表 -->
+    <select id="list" parameterType="map" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>, p.pile_code, cs.station_name
+        FROM maintenance_plan mp
+        LEFT JOIN charging_pile p ON mp.pile_id = p.id
+        LEFT JOIN charging_station cs ON mp.station_id = cs.id
+        <where>
+            <if test="planName != null and planName != ''">
+                AND mp.plan_name LIKE CONCAT('%', #{planName}, '%')
+            </if>
+            <if test="stationId != null">
+                AND mp.station_id = #{stationId}
+            </if>
+            <if test="maintenanceType != null">
+                AND mp.maintenance_type = #{maintenanceType}
+            </if>
+            <if test="responsibleUserName != null and responsibleUserName != ''">
+                AND mp.responsible_user_name LIKE CONCAT('%', #{responsibleUserName}, '%')
+            </if>
+            <if test="status != null">
+                AND mp.status = #{status}
+            </if>
+        </where>
+        ORDER BY mp.create_time DESC
+    </select>
+
+    <!-- 根据ID查询维护计划 -->
+    <select id="getById" parameterType="long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>, p.pile_code, cs.station_name
+        FROM maintenance_plan mp
+        LEFT JOIN charging_pile p ON mp.pile_id = p.id
+        LEFT JOIN charging_station cs ON mp.station_id = cs.id
+        WHERE mp.id = #{id}
+    </select>
+
+    <!-- 新增维护计划 -->
+    <insert id="insert" parameterType="com.charging.entity.MaintenancePlan" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO maintenance_plan (plan_name, pile_id, station_id, maintenance_type,
+            plan_date, actual_date, responsible_user_id, responsible_user_name,
+            content, result, status, create_time, update_time)
+        VALUES (#{planName}, #{pileId}, #{stationId}, #{maintenanceType},
+            #{planDate}, #{actualDate}, #{responsibleUserId}, #{responsibleUserName},
+            #{content}, #{result}, #{status}, NOW(), NOW())
+    </insert>
+
+    <!-- 修改维护计划 -->
+    <update id="update" parameterType="com.charging.entity.MaintenancePlan">
+        UPDATE maintenance_plan
+        <set>
+            <if test="planName != null and planName != ''">plan_name = #{planName},</if>
+            <if test="pileId != null">pile_id = #{pileId},</if>
+            <if test="stationId != null">station_id = #{stationId},</if>
+            <if test="maintenanceType != null">maintenance_type = #{maintenanceType},</if>
+            <if test="planDate != null">plan_date = #{planDate},</if>
+            <if test="actualDate != null">actual_date = #{actualDate},</if>
+            <if test="responsibleUserId != null">responsible_user_id = #{responsibleUserId},</if>
+            <if test="responsibleUserName != null">responsible_user_name = #{responsibleUserName},</if>
+            <if test="content != null">content = #{content},</if>
+            <if test="result != null">result = #{result},</if>
+            <if test="status != null">status = #{status},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除维护计划 -->
+    <delete id="deleteById" parameterType="long">
+        DELETE FROM maintenance_plan WHERE id = #{id}
+    </delete>
+
+    <!-- 批量删除维护计划 -->
+    <delete id="deleteByIds">
+        DELETE FROM maintenance_plan WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <select id="countTotal" resultType="int">
+        SELECT COUNT(*) FROM maintenance_plan
+    </select>
+
+    <select id="countByStatusValue" resultType="int">
+        SELECT COUNT(*) FROM maintenance_plan WHERE status = #{status}
+    </select>
+
+    <select id="upcomingPlans" resultType="map">
+        SELECT mp.id, mp.plan_name AS planName, mp.maintenance_type AS maintenanceType,
+               mp.plan_date AS planDate, mp.responsible_user_name AS responsibleUserName,
+               mp.status, p.pile_code AS pileCode, cs.station_name AS stationName
+        FROM maintenance_plan mp
+        LEFT JOIN charging_pile p ON mp.pile_id = p.id
+        LEFT JOIN charging_station cs ON mp.station_id = cs.id
+        WHERE mp.status IN (0, 1)
+        ORDER BY mp.plan_date ASC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

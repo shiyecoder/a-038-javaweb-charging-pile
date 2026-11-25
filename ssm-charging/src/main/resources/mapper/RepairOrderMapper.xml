@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.charging.mapper.RepairOrderMapper">
+
+    <!-- 维修工单结果映射 -->
+    <resultMap id="BaseResultMap" type="com.charging.entity.RepairOrder">
+        <id column="id" property="id"/>
+        <result column="order_code" property="orderCode"/>
+        <result column="fault_id" property="faultId"/>
+        <result column="pile_id" property="pileId"/>
+        <result column="station_id" property="stationId"/>
+        <result column="repair_user_id" property="repairUserId"/>
+        <result column="repair_user_name" property="repairUserName"/>
+        <result column="description" property="description"/>
+        <result column="repair_result" property="repairResult"/>
+        <result column="estimated_time" property="estimatedTime"/>
+        <result column="actual_start_time" property="actualStartTime"/>
+        <result column="actual_end_time" property="actualEndTime"/>
+        <result column="cost" property="cost"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="report_code" property="faultReportCode"/>
+        <result column="pile_code" property="pileCode"/>
+        <result column="station_name" property="stationName"/>
+    </resultMap>
+
+    <!-- 基础列 -->
+    <sql id="Base_Column_List">
+        ro.id, ro.order_code, ro.fault_id, ro.pile_id, ro.station_id, ro.repair_user_id, ro.repair_user_name,
+        ro.description, ro.repair_result, ro.estimated_time,
+        ro.actual_start_time, ro.actual_end_time, ro.cost, ro.status, ro.create_time, ro.update_time
+    </sql>
+
+    <!-- 分页查询维修工单列表 -->
+    <select id="list" parameterType="map" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>,
+               fr.report_code, p.pile_code, cs.station_name
+        FROM repair_order ro
+        LEFT JOIN fault_report fr ON ro.fault_id = fr.id
+        LEFT JOIN charging_pile p ON ro.pile_id = p.id
+        LEFT JOIN charging_station cs ON ro.station_id = cs.id
+        <where>
+            <if test="orderCode != null and orderCode != ''">
+                AND ro.order_code LIKE CONCAT('%', #{orderCode}, '%')
+            </if>
+            <if test="pileId != null">
+                AND ro.pile_id = #{pileId}
+            </if>
+            <if test="stationId != null">
+                AND ro.station_id = #{stationId}
+            </if>
+            <if test="repairUserName != null and repairUserName != ''">
+                AND ro.repair_user_name LIKE CONCAT('%', #{repairUserName}, '%')
+            </if>
+            <if test="status != null">
+                AND ro.status = #{status}
+            </if>
+        </where>
+        ORDER BY ro.create_time DESC
+    </select>
+
+    <!-- 根据ID查询维修工单 -->
+    <select id="getById" parameterType="long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>,
+               fr.report_code, p.pile_code, cs.station_name
+        FROM repair_order ro
+        LEFT JOIN fault_report fr ON ro.fault_id = fr.id
+        LEFT JOIN charging_pile p ON ro.pile_id = p.id
+        LEFT JOIN charging_station cs ON ro.station_id = cs.id
+        WHERE ro.id = #{id}
+    </select>
+
+    <!-- 新增维修工单 -->
+    <insert id="insert" parameterType="com.charging.entity.RepairOrder" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO repair_order (order_code, fault_id, pile_id, station_id, repair_user_id, repair_user_name,
+            description, repair_result, estimated_time, actual_start_time, actual_end_time,
+            cost, status, create_time, update_time)
+        VALUES (#{orderCode}, #{faultId}, #{pileId}, #{stationId}, #{repairUserId}, #{repairUserName},
+            #{description}, #{repairResult}, #{estimatedTime}, #{actualStartTime}, #{actualEndTime},
+            #{cost}, #{status}, NOW(), NOW())
+    </insert>
+
+    <!-- 修改维修工单 -->
+    <update id="update" parameterType="com.charging.entity.RepairOrder">
+        UPDATE repair_order
+        <set>
+            <if test="repairUserId != null">repair_user_id = #{repairUserId},</if>
+            <if test="repairUserName != null">repair_user_name = #{repairUserName},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="repairResult != null">repair_result = #{repairResult},</if>
+            <if test="estimatedTime != null">estimated_time = #{estimatedTime},</if>
+            <if test="actualStartTime != null">actual_start_time = #{actualStartTime},</if>
+            <if test="actualEndTime != null">actual_end_time = #{actualEndTime},</if>
+            <if test="cost != null">cost = #{cost},</if>
+            <if test="status != null">status = #{status},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除维修工单 -->
+    <delete id="deleteById" parameterType="long">
+        DELETE FROM repair_order WHERE id = #{id}
+    </delete>
+
+    <!-- 批量删除维修工单 -->
+    <delete id="deleteByIds">
+        DELETE FROM repair_order WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <select id="countTotal" resultType="int">
+        SELECT COUNT(*) FROM repair_order
+    </select>
+
+    <select id="countByStatusValue" resultType="int">
+        SELECT COUNT(*) FROM repair_order WHERE status = #{status}
+    </select>
+
+    <select id="recentOrders" resultType="map">
+        SELECT ro.id, ro.order_code AS orderCode, ro.repair_user_name AS repairUserName,
+               ro.status, ro.create_time AS createTime, p.pile_code AS pileCode, cs.station_name AS stationName
+        FROM repair_order ro
+        LEFT JOIN charging_pile p ON ro.pile_id = p.id
+        LEFT JOIN charging_station cs ON ro.station_id = cs.id
+        ORDER BY ro.create_time DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>
